@@ -1,6 +1,7 @@
 from conexionBD import conexion, cursor
 import mysql.connector
 
+
 class EmpleadosModel:
     def __init__(self, nombre, apellido, telefono, usuario, contrasena, rol):
         self._nombre = nombre
@@ -60,9 +61,21 @@ class EmpleadosModel:
 
     def insertar(self):
         try:
-            cursor.execute("INSERT INTO empleados (nombre, apellido, telefono, usuario, contrasena, rol) VALUES (%s, %s, %s, %s, SHA2(%s, 256), %s)", (self._nombre, self._apellido, self._telefono, self._usuario, self._contrasena, self._rol))
+            cursor.execute(
+                "INSERT INTO empleados (nombre, apellido, telefono, usuario, contrasena, rol) VALUES (%s, %s, %s, %s, SHA2(%s, 256), %s)",
+                (
+                    self._nombre,
+                    self._apellido,
+                    self._telefono,
+                    self._usuario,
+                    self._contrasena,
+                    self._rol
+                )
+            )
+
             conexion.commit()
             return True
+
         except mysql.connector.Error:
             conexion.rollback()
             return False
@@ -70,18 +83,27 @@ class EmpleadosModel:
     @staticmethod
     def consultar():
         try:
-            cursor.execute("SELECT id_empleado, nombre, apellido, telefono, usuario, rol FROM empleados WHERE activo=1")
+            cursor.execute(
+                "SELECT id_empleado, nombre, apellido, telefono, usuario, rol FROM empleados WHERE activo=1"
+            )
+
             return cursor.fetchall()
+
         except mysql.connector.Error:
             return None
 
     @staticmethod
     def eliminar(id):
         try:
-            cursor.execute("UPDATE empleados SET activo=0 WHERE id_empleado=%s AND activo=1", (id,))
+            cursor.execute(
+                "UPDATE empleados SET activo=0 WHERE id_empleado=%s AND activo=1",
+                (id,)
+            )
+
             respuesta = cursor.rowcount > 0
             conexion.commit()
             return respuesta
+
         except mysql.connector.Error:
             conexion.rollback()
             return False
@@ -89,12 +111,35 @@ class EmpleadosModel:
     def actualizar(self, id):
         try:
             if self._contrasena == "":
-                cursor.execute("UPDATE empleados SET nombre=%s, apellido=%s, telefono=%s, usuario=%s, rol=%s WHERE id_empleado=%s AND activo=1", (self._nombre, self._apellido, self._telefono, self._usuario, self._rol, id))
+                cursor.execute(
+                    "UPDATE empleados SET nombre=%s, apellido=%s, telefono=%s, usuario=%s, rol=%s WHERE id_empleado=%s AND activo=1",
+                    (
+                        self._nombre,
+                        self._apellido,
+                        self._telefono,
+                        self._usuario,
+                        self._rol,
+                        id
+                    )
+                )
+
             else:
-                cursor.execute("UPDATE empleados SET nombre=%s, apellido=%s, telefono=%s, usuario=%s, contrasena=SHA2(%s, 256), rol=%s WHERE id_empleado=%s AND activo=1", (self._nombre, self._apellido, self._telefono, self._usuario, self._contrasena, self._rol, id))
+                cursor.execute(
+                    "UPDATE empleados SET nombre=%s, apellido=%s, telefono=%s, usuario=%s, contrasena=SHA2(%s, 256), rol=%s WHERE id_empleado=%s AND activo=1",
+                    (
+                        self._nombre,
+                        self._apellido,
+                        self._telefono,
+                        self._usuario,
+                        self._contrasena,
+                        self._rol,
+                        id
+                    )
+                )
 
             conexion.commit()
             return True
+
         except mysql.connector.Error:
             conexion.rollback()
             return False
@@ -102,7 +147,12 @@ class EmpleadosModel:
     @staticmethod
     def buscar(id):
         try:
-            cursor.execute("SELECT id_empleado, nombre, apellido, telefono, usuario, rol FROM empleados WHERE id_empleado=%s AND activo=1", (id,))
+            cursor.execute(
+                "SELECT id_empleado, nombre, apellido, telefono, usuario, rol FROM empleados WHERE id_empleado=%s AND activo=1",
+                (id,)
+            )
+
             return cursor.fetchone()
+
         except mysql.connector.Error:
             return None

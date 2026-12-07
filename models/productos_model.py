@@ -52,9 +52,20 @@ class ProductosModel:
 
     def insertar(self):
         try:
-            cursor.execute("INSERT INTO productos (codigo, nombre, categoria, precio, stock) VALUES (%s, %s, %s, %s, %s)", (self._codigo, self._nombre, self._categoria, self._precio, self._stock))
+            cursor.execute(
+                "INSERT INTO productos (codigo, nombre, categoria, precio, stock) VALUES (%s, %s, %s, %s, %s)",
+                (
+                    self._codigo,
+                    self._nombre,
+                    self._categoria,
+                    self._precio,
+                    self._stock
+                )
+            )
+
             conexion.commit()
             return True
+
         except mysql.connector.Error:
             conexion.rollback()
             return False
@@ -62,27 +73,49 @@ class ProductosModel:
     @staticmethod
     def consultar():
         try:
-            cursor.execute("SELECT id_producto, codigo, nombre, categoria, precio, stock FROM productos WHERE activo=1")
+            cursor.execute(
+                "SELECT id_producto, codigo, nombre, categoria, precio, stock FROM productos WHERE activo=1"
+            )
+
             return cursor.fetchall()
+
         except mysql.connector.Error:
             return None
 
     @staticmethod
     def eliminar(id):
         try:
-            cursor.execute("UPDATE productos SET activo=0 WHERE id_producto=%s AND activo=1", (id,))
+            cursor.execute(
+                "UPDATE productos SET activo=0 WHERE id_producto=%s AND activo=1",
+                (id,)
+            )
+
             respuesta = cursor.rowcount > 0
             conexion.commit()
+
             return respuesta
+
         except mysql.connector.Error:
             conexion.rollback()
             return False
 
     def actualizar(self, id):
         try:
-            cursor.execute("UPDATE productos SET codigo=%s, nombre=%s, categoria=%s, precio=%s, stock=%s WHERE id_producto=%s AND activo=1", (self._codigo, self._nombre, self._categoria, self._precio, self._stock, id))
+            cursor.execute(
+                "UPDATE productos SET codigo=%s, nombre=%s, categoria=%s, precio=%s, stock=%s WHERE id_producto=%s AND activo=1",
+                (
+                    self._codigo,
+                    self._nombre,
+                    self._categoria,
+                    self._precio,
+                    self._stock,
+                    id
+                )
+            )
+
             conexion.commit()
             return True
+
         except mysql.connector.Error:
             conexion.rollback()
             return False
@@ -90,7 +123,12 @@ class ProductosModel:
     @staticmethod
     def buscar(id):
         try:
-            cursor.execute("SELECT id_producto, codigo, nombre, categoria, precio, stock FROM productos WHERE id_producto=%s AND activo=1", (id,))
+            cursor.execute(
+                "SELECT id_producto, codigo, nombre, categoria, precio, stock FROM productos WHERE id_producto=%s AND activo=1",
+                (id,)
+            )
+
             return cursor.fetchone()
+
         except mysql.connector.Error:
             return None

@@ -1,7 +1,6 @@
 from conexionBD import conexion, cursor
 import mysql.connector
 
-
 class ReportesModel:
     def __init__(self, mes, anio):
         self._mes = mes
@@ -25,9 +24,8 @@ class ReportesModel:
 
     def consultar(self):
         try:
-            cursor.execute("SELECT v.id_venta, CONCAT(e.nombre, ' ', e.apellido), v.fecha, v.total FROM ventas v INNER JOIN empleados e ON v.id_empleado=e.id_empleado WHERE MONTH(v.fecha)=%s AND YEAR(v.fecha)=%s AND v.estado='activa' ORDER BY v.fecha", (self._mes, self._anio))
+            cursor.execute("SELECT v.id_venta, CONCAT(e.nombre, ' ', e.apellido), v.fecha, v.total, v.estado FROM ventas v INNER JOIN empleados e ON v.id_empleado=e.id_empleado WHERE MONTH(v.fecha)=%s AND YEAR(v.fecha)=%s ORDER BY v.fecha", (self._mes, self._anio))
             return cursor.fetchall()
 
         except mysql.connector.Error:
             return None
-        

@@ -1,6 +1,7 @@
-
 from models import ventas_model
 from tkinter import messagebox
+from decimal import Decimal
+import re
 
 
 class VentasController:
@@ -12,46 +13,71 @@ class VentasController:
         productos = ventas_model.VentasModel.consultar_productos()
 
         if productos is None:
-            messagebox.showerror("Error", "No fue posible consultar los productos")
-            return
+            messagebox.showerror("Error", "No fue posible consultar los productos", parent=self.view.formulario)
+            return False
 
         self.view.productos_disponibles = productos
-
-        opciones = []
-
-        for producto in productos:
-            opciones.append(f"{producto[0]} - {producto[1]} - ${producto[2]}")
-
-        self.view._producto["values"] = opciones
+        return True
 
     def agregar_producto_controller(self):
-        posicion = self.view._producto.current()
+        producto = self.view.producto_seleccionado
 
-        if posicion == -1:
-            messagebox.showwarning("Advertencia", "Selecciona un producto")
+        if producto is None:
+            messagebox.showwarning("Advertencia", "Selecciona un producto", parent=self.view.formulario)
             return
 
-        try:
-            cantidad = int(self.view._cantidad.get())
+        cantidad_texto = self.view._cantidad.get().strip()
 
-            if cantidad <= 0:
-                messagebox.showwarning("Advertencia", "Ingresa una cantidad mayor a cero")
-                return
-
-        except ValueError:
-            messagebox.showwarning("Advertencia", "Ingresa una cantidad valida")
+        if not re.fullmatch(r"[0-9]{1,5}", cantidad_texto):
+            messagebox.showwarning("Advertencia", "Ingresa una cantidad entera válida", parent=self.view.formulario)
+            self.view._cantidad.focus_set()
             return
 
-        producto = self.view.productos_disponibles[posicion]
+        cantidad = int(cantidad_texto)
+
+        if cantidad <= 0 or cantidad > 65535:
+            messagebox.showwarning("Advertencia", "La cantidad debe estar entre 1 y 65535", parent=self.view.formulario)
+            self.view._cantidad.focus_set()
+            return
 
         self.view.agregar_producto(producto, cantidad)
 
-    def insertar_controller(self):
+    def validar_venta(self):
         if not self.view.productos:
-            messagebox.showwarning("Advertencia", "Agrega productos a la venta")
+            messagebox.showwarning("Advertencia", "Agrega productos a la venta", parent=self.view.formulario)
+            return False
+
+        total = Decimal("0.00")
+
+        for fila in self.view.tree_productos.get_children():
+            datos = self.view.tree_productos.item(fila, "values")
+            cantidad = int(datos[3])
+            subtotal = Decimal(datos[4])
+
+            if cantidad <= 0 or cantidad > 65535:
+                messagebox.showwarning("Advertencia", "Existe una cantidad incorrecta", parent=self.view.formulario)
+                return False
+
+            if not subtotal.is_finite() or subtotal <= 0 or subtotal > Decimal("99999.99"):
+                messagebox.showwarning("Advertencia", "Existe un subtotal incorrecto", parent=self.view.formulario)
+                return False
+
+            total += subtotal
+
+        if total <= 0 or total > Decimal("99999.99"):
+            messagebox.showwarning("Advertencia", "El total debe estar entre $0.01 y $99,999.99", parent=self.view.formulario)
+            return False
+
+        return True
+
+    def insertar_controller(self):
+        if not self.validar_venta():
             return
 
-        venta = ventas_model.VentasModel(self.view.empleado[0], self.view.productos)
+        venta = ventas_model.VentasModel(
+            self.view.empleado[0],
+            self.view.productos
+        )
 
         respuesta = venta.insertar()
         self.view.respuesta_sql(respuesta)
@@ -65,22 +91,10 @@ class VentasController:
             messagebox.showerror("Error", "No fue posible consultar las ventas")
             return
 
-        for row in self.view.tree.get_children():
-            self.view.tree.delete(row)
+        self.view.mostrar_ventas(ventas)
 
-        for row in ventas:
-            self.view.tree.insert("", "end", values=row)
-
-    def buscar_controller(self):
+    def buscar_controller(self, id):
         if self.view.empleado[3] != "admin":
-            return
-
-        self.view.cambiar_id()
-
-        id = self.view.id.get()
-
-        if not id.isdigit():
-            messagebox.showwarning("Advertencia", "Ingresa un ID valido")
             return
 
         venta = ventas_model.VentasModel.buscar(id)
@@ -89,8 +103,8 @@ class VentasController:
             messagebox.showwarning("Advertencia", "Venta no encontrada")
             return
 
-        if venta[4] == "cancelada":
-            messagebox.showwarning("Advertencia", "La venta esta cancelada")
+        if venta[4] != "activa":
+            messagebox.showwarning("Advertencia", "La venta está cancelada")
             return
 
         detalle = ventas_model.VentasModel.consultar_detalle(id)
@@ -99,19 +113,26 @@ class VentasController:
             messagebox.showerror("Error", "No fue posible consultar la venta")
             return
 
-        self.view.encontrado(venta, detalle)
+        self.view.modificar_view(venta, detalle)
 
-    def eliminar_controller(self):
+    def eliminar_controller(self, id):
         if self.view.empleado[3] != "admin":
             return
 
-        id = self.view.id.get()
+        venta = ventas_model.VentasModel.buscar(id)
 
-        if id != self.view.id_encontrado:
-            messagebox.showwarning("Advertencia", "Busca primero una venta")
+        if not venta:
+            messagebox.showwarning("Advertencia", "Venta no encontrada")
             return
 
-        respuesta = messagebox.askyesno("Cancelar venta", "¿Estas seguro de cancelar esta venta?")
+        if venta[4] != "activa":
+            messagebox.showwarning("Advertencia", "La venta ya está cancelada")
+            return
+
+        respuesta = messagebox.askyesno(
+            "Cancelar venta",
+            f"¿Deseas cancelar la venta #{id}?\nLos productos regresarán al inventario."
+        )
 
         if respuesta:
             resultado = ventas_model.VentasModel.eliminar(id)
@@ -121,35 +142,35 @@ class VentasController:
         if self.view.empleado[3] != "admin":
             return
 
-        id = self.view.id.get()
+        id = self.view.id_venta
 
-        if id != self.view.id_encontrado:
-            messagebox.showwarning("Advertencia", "Busca primero una venta")
+        if id is None:
+            messagebox.showwarning("Advertencia", "Selecciona una venta")
             return
 
-        if not self.view.productos:
-            messagebox.showwarning("Advertencia", "Agrega productos a la venta")
+        if not self.validar_venta():
             return
 
-        venta = ventas_model.VentasModel(self.view.empleado[0], self.view.productos)
+        venta = ventas_model.VentasModel(
+            self.view.empleado[0],
+            self.view.productos
+        )
 
         respuesta = venta.actualizar(id)
         self.view.respuesta_sql(respuesta)
 
         del venta
 
-    def detalle_controller(self):
-        seleccionado = self.view.tree.selection()
+    def detalle_controller(self, id):
+        venta = ventas_model.VentasModel.buscar(id)
 
-        if not seleccionado:
-            messagebox.showwarning("Advertencia", "Selecciona una venta")
+        if not venta:
+            messagebox.showwarning("Advertencia", "Venta no encontrada")
             return
 
-        datos = self.view.tree.item(seleccionado[0], "values")
-
-        detalle = ventas_model.VentasModel.consultar_detalle(datos[0])
+        detalle = ventas_model.VentasModel.consultar_detalle(id)
 
         if detalle is not None:
-            self.view.detalle_view(detalle)
+            self.view.detalle_view(venta, detalle)
         else:
             messagebox.showerror("Error", "No fue posible consultar el detalle")
